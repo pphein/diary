@@ -1,13 +1,11 @@
 <?php
 
-session_start();
-$auth = isset($_SESSION['auth']);
+include_once("auth.php");
+require_login();
+$auth = true;
 
 include_once("../config.php");
-
-if ($auth == false) {
-	header("location: ../index.php");
-}
+include_once("helpers.php");
 ?>
 
 <!DOCTYPE html>
@@ -18,9 +16,7 @@ if ($auth == false) {
 	<link rel="stylesheet" type="text/css" href="../widgEditor/css/widgContent.css">
 	<link rel="stylesheet" type="text/css" href="../widgEditor/css/widgEditor.css">
 	<script src="../widgEditor/scripts/widgEditor.js"></script>
-	<title><?php if ($auth) {
-				echo $_SESSION['name'];
-			} ?>'s Diary</title>
+	<title><?php echo e($_SESSION['name']); ?>'s Diary</title>
 	<link rel="stylesheet" type="text/css" href="../css/style.css">
 </head>
 
@@ -32,9 +28,7 @@ if ($auth == false) {
 			<li><a href="../user/photo.php">Photos</a></li>
 			<li><a href="../logout.php">Log out</a></li>
 			<li>
-				<?php if ($auth) { ?>
-					<a href=""><?php echo $_SESSION['name'] ?></a>
-				<?php } ?>
+				<a href=""><?php echo e($_SESSION['name']); ?></a>
 			</li>
 		</ul>
 	</div>

@@ -1,3 +1,7 @@
+<?php
+session_start();
+include "inc/helpers.php";
+?>
 <!DOCTYPE html>
 <meta utf="8" lang="myan">
 <html>
@@ -55,9 +59,8 @@
 				<input type="text" name="name" placeholder="John123 (only letters and numbers)" minlength="3">
 				<label for="email">Email</label>
 				<input type="text" name="email" placeholder="example@email.com"><br>
-				<span style="color: red;"><?php session_start();
-											echo $_SESSION['msg'];
-											session_destroy(); ?></span>
+				<span style="color: red;"><?php echo e($_SESSION['msg'] ?? '');
+											unset($_SESSION['msg']); ?></span>
 				<label for="password">Password ( at least 4 characters )</label>
 				<input type="password" name="password" minlength="4">
 				<label for="confirmPassword">Re-type Password</label>
@@ -65,6 +68,7 @@
 				<br><br>
 				<a href="tc.php" style="text-decoration: none;">I agree to the terms and conditions:</a> <input name="agreement" type="checkbox">
 				<br><br>
+				<?php echo csrf_field(); ?>
 				<input type="submit" value="Sign Up">
 			</form>
 		</div>

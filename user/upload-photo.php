@@ -1,65 +1,66 @@
 <?php
 
-session_start();
-$auth = isset($_SESSION['auth']);
-if ($auth == false) {
-    header("location: ../index.php");
-}
+require_once("../inc/auth.php");
+require_login();
+
+require_once("../inc/helpers.php");
+verify_csrf();
 
 include("../config.php");
 
 if (isset($_POST['submit'])) {
-    $user_id = $_SESSION['id'];
+	$user_id = $_SESSION['id'];
+	ensure_user_upload_dir($user_id);
 
-    if (!is_dir("$user_id")) {
-        mkdir("$user_id", 0700);
-    }
+	$targetDir = "$user_id/";
+	$allowTypes = array('jpg', 'png', 'jpeg', 'gif');
+	$mimeMap = array(
+		'jpg' => 'image/jpeg',
+		'jpeg' => 'image/jpeg',
+		'png' => 'image/png',
+		'gif' => 'image/gif',
+	);
+	$fileNames = array_filter($_FILES['files']['name']);
+	$finfo = finfo_open(FILEINFO_MIME_TYPE);
 
-    $targetDir = "$user_id/";
-    $allowTypes = array('jpg', 'png', 'jpeg', 'gif');
-    $fileNames = array_filter($_FILES['files']['name']);
+	if (!empty($fileNames)) {
+		$inserted = array();
 
-    if (!empty($fileNames)) {
-        foreach ($_FILES['files']['name'] as $key => $val) {
-            $fileName = basename($_FILES['files']['name'][$key]);
-            $i = "-";
-            while (file_exists($user_id . "/" . $fileName))
-                $fileName = $i . $fileName;
-            $targetFilePath = $targetDir . $fileName;
-            $fileType = pathinfo($targetFilePath, PATHINFO_EXTENSION);
-            $insertValuesSQL = '';
-            if (in_array($fileType, $allowTypes)) {
-                // Upload file to server
-                if (move_uploaded_file($_FILES["files"]["tmp_name"][$key], $targetFilePath)) {
-                    // Image db insert sql
-                    $insertValuesSQL .= "('" . $fileName . "', NOW(),'" . $user_id . "'),";
-                } else {
-                    $_SESSION['msg'] = "File Size Error";
-                }
-            } else {
-                $_SESSION['msg'] = "Invalid file types";
-                header("location: photo.php");
-            }
-        }
+		foreach ($_FILES['files']['name'] as $key => $val) {
+			$fileName = basename($_FILES['files']['name'][$key]);
+			while (file_exists($targetDir . $fileName)) {
+				$fileName = '-' . $fileName;
+			}
+			$targetFilePath = $targetDir . $fileName;
+			$fileType = strtolower(pathinfo($targetFilePath, PATHINFO_EXTENSION));
+			$tmpName = $_FILES['files']['tmp_name'][$key];
+			$mime = @finfo_file($finfo, $tmpName);
 
-        if (!empty($insertValuesSQL)) {
-            $insertValuesSQL = trim($insertValuesSQL, ',');
+			if (in_array($fileType, $allowTypes, true) && isset($mimeMap[$fileType]) && $mime === $mimeMap[$fileType]) {
+				if (move_uploaded_file($tmpName, $targetFilePath)) {
+					$inserted[] = $fileName;
+				} else {
+					$_SESSION['msg'] = "File Size Error";
+				}
+			} else {
+				$_SESSION['msg'] = "Invalid file types";
+			}
+		}
 
-            // Insert image file name into database
-            $insert = mysqli_query($conn, "INSERT INTO images (file_name, uploaded_on , user_id) VALUES $insertValuesSQL");
+		finfo_close($finfo);
 
-            if ($insert) {
-                $_SESSION['msg'] = "Files are uploaded successfully.";
-                header("location: photo.php");
-            } else {
-                $_SESSION['msg'] = "Sorry, there was an error uploading your file.";
-                header("location: photo.php");
-            }
-        }
-    } else {
-        $_SESSION['msg'] = 'Please select a file to upload.';
-        header("location: photo.php");
-    }
+		if (!empty($inserted)) {
+			$stmt = mysqli_prepare($conn, "INSERT INTO images (file_name, uploaded_on, user_id) VALUES (?, NOW(), ?)");
+			foreach ($inserted as $fileName) {
+				mysqli_stmt_bind_param($stmt, "si", $fileName, $user_id);
+				mysqli_stmt_execute($stmt);
+			}
+			$_SESSION['msg'] = "Files are uploaded successfully.";
+		}
+	} else {
+		$_SESSION['msg'] = 'Please select a file to upload.';
+	}
 }
 
 header("location: photo.php");
+exit;

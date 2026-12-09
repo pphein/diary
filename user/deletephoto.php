@@ -1,24 +1,33 @@
 <?php
 
-session_start();
-$auth = isset($_SESSION['auth']);
+require_once("../inc/auth.php");
+require_login();
 
-if ($auth == false) {
-	header("location: ../index.php");
-}
+require_once("../inc/helpers.php");
+verify_csrf();
 
 include("../config.php");
 
-$id = $_POST['id'];
-$folder = $_SESSION['id'];
-$file = $_POST['filename'];
+$id = $_POST['id'] ?? '';
+$user_id = $_SESSION['id'];
 
-if ($id) {
-	$result = mysqli_query($conn, "DELETE FROM images WHERE id =$id AND user_id = $folder");
+if ($id !== '') {
+	$select = mysqli_prepare($conn, "SELECT file_name FROM images WHERE id = ? AND user_id = ?");
+	mysqli_stmt_bind_param($select, "ii", $id, $user_id);
+	mysqli_stmt_execute($select);
+	$row = mysqli_fetch_assoc(mysqli_stmt_get_result($select));
+
+	if ($row) {
+		$delete = mysqli_prepare($conn, "DELETE FROM images WHERE id = ? AND user_id = ?");
+		mysqli_stmt_bind_param($delete, "ii", $id, $user_id);
+		mysqli_stmt_execute($delete);
+
+		$path = $user_id . '/' . basename($row['file_name']);
+		if (is_file($path)) {
+			unlink($path);
+		}
+	}
 }
 
-foreach (glob("$folder/$file") as $filename) {
-	unlink($filename);
-}
-
-header("Location:photo.php");
+header("Location: photo.php");
+exit;

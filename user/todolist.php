@@ -8,6 +8,7 @@
 		<label for="list">Write here:</label>
 		<input type="text" id="list" name="list" placeholder="To Do List">
 		<br><br>
+		<?php echo csrf_field(); ?>
 		<input type="submit" value="Add List">
 	</form>
 
@@ -16,15 +17,20 @@
 			<?php
 			include "../config.php";
 			$user = $_SESSION['id'];
-			$presult = mysqli_query($conn, "SELECT * FROM user_lists WHERE user_id = $user  ");
+			$stmt = mysqli_prepare($conn, "SELECT * FROM user_lists WHERE user_id = ?");
+			mysqli_stmt_bind_param($stmt, "i", $user);
+			mysqli_stmt_execute($stmt);
+			$presult = mysqli_stmt_get_result($stmt);
 			while ($res = mysqli_fetch_array($presult)) { ?>
 				<li>
 					<div class="list">
-						<p> <?php echo $res['list_content']; ?> </p>
+						<p> <?php echo e($res['list_content']); ?> </p>
 						<div class="editlist">
-							<a href="deletelist.php?id=<?php echo $res['ID']; ?>">
-								<i class="fa fa-pencil fa-lg">X</i>
-							</a>
+							<form action="deletelist.php" method="post" style="display:inline">
+								<input type="hidden" name="id" value="<?php echo e($res['ID']); ?>">
+								<?php echo csrf_field(); ?>
+								<button type="submit" class="link-button">X</button>
+							</form>
 						</div>
 					</div>
 				</li>

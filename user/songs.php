@@ -5,14 +5,12 @@
 <div class="content">
 	<h1>Your Songs are here:</h1>
 	<center>
-		<?php
-		echo $_SESSION['msg'];
-		unset($_SESSION['msg']);
-		?>
+		<?php echo e($_SESSION['msg'] ?? ''); unset($_SESSION['msg']); ?>
 	</center>
 	<form action="upload-songs.php" method="post" enctype="multipart/form-data">
 		Select Song Files to Upload:
 		<input type="file" name="files[]" multiple>
+		<?php echo csrf_field(); ?>
 		<input type="submit" name="submit" value="UPLOAD">
 	</form>
 	<div class="usrlist">
@@ -20,17 +18,22 @@
 			<?php
 			include "../config.php";
 			$user_id = $_SESSION['id'];
-			$presult = mysqli_query($conn, "SELECT * FROM user_songs WHERE user_id = $user_id  ");
+			$stmt = mysqli_prepare($conn, "SELECT * FROM user_songs WHERE user_id = ?");
+			mysqli_stmt_bind_param($stmt, "i", $user_id);
+			mysqli_stmt_execute($stmt);
+			$presult = mysqli_stmt_get_result($stmt);
 
 			while ($res = mysqli_fetch_array($presult)) { ?>
 				<li>
 					<div class="list">
 						<br>
-						<a href="<?php echo $user_id; ?>/<?php echo $res['song_title']; ?>"><?php echo $res['song_title']; ?></a>
+						<a href="serve.php?file=<?php echo rawurlencode($res['song_title']); ?>"><?php echo e($res['song_title']); ?></a>
 						<div class="editlist">
-							<a href="deletesong.php?id=<?php echo $res['ID']; ?>">
-								<i class="fa fa-pencil fa-lg">X</i>
-							</a>
+							<form action="deletesong.php" method="post" style="display:inline">
+								<input type="hidden" name="id" value="<?php echo e($res['ID']); ?>">
+								<?php echo csrf_field(); ?>
+								<button type="submit" class="link-button">X</button>
+							</form>
 						</div>
 					</div>
 				</li>

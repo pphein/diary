@@ -10,6 +10,7 @@
 			<textarea id="ORIGINAL_IDWidgTextarea" class="widgEditor" name="post"></textarea>
 		</div>
 		<br><br>
+		<?php echo csrf_field(); ?>
 		<input type="submit" value="Post">
 	</form>
 </div>

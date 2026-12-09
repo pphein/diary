@@ -1,61 +1,67 @@
 <?php
-session_start();
-$auth = isset($_SESSION['auth']);
-if ($auth == false) {
-    header("location: ../index.php");
-}
+
+require_once("../inc/auth.php");
+require_login();
+
+require_once("../inc/helpers.php");
+verify_csrf();
 
 include("../config.php");
 
 if (isset($_POST['submit'])) {
-    $user_id = $_SESSION['id'];
+	$user_id = $_SESSION['id'];
+	ensure_user_upload_dir($user_id);
 
-    if (!is_dir("$user_id")) {
-        mkdir("$user_id", 0700);
-    }
+	$targetDir = "$user_id/";
+	$mimeMap = array(
+		'pdf' => array('application/pdf'),
+		'txt' => array('text/plain'),
+		'xml' => array('text/xml', 'application/xml'),
+		'doc' => array('application/msword', 'application/vnd.ms-office', 'application/x-ole-storage'),
+		'docx' => array('application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'),
+		'odt' => array('application/vnd.oasis.opendocument.text', 'application/zip'),
+	);
+	$fileNames = array_filter($_FILES['files']['name']);
+	$finfo = finfo_open(FILEINFO_MIME_TYPE);
 
-    $targetDir = "$user_id/";
-    $allowTypes = array('pdf', 'xml', 'txt', 'doc', 'odt', 'docx');
-    $fileNames = array_filter($_FILES['files']['name']);
+	if (!empty($fileNames)) {
+		$inserted = array();
 
-    if (!empty($fileNames)) {
-        foreach ($_FILES['files']['name'] as $key => $val) {
-            $fileName = basename($_FILES['files']['name'][$key]);
-            $i = "-";
-            while (file_exists($user_id . "/" . $fileName))
-                $fileName = $i . $fileName;
-            $targetFilePath = $targetDir . $fileName;
-            $fileType = pathinfo($targetFilePath, PATHINFO_EXTENSION);
+		foreach ($_FILES['files']['name'] as $key => $val) {
+			$fileName = basename($_FILES['files']['name'][$key]);
+			while (file_exists($targetDir . $fileName)) {
+				$fileName = '-' . $fileName;
+			}
+			$targetFilePath = $targetDir . $fileName;
+			$fileType = strtolower(pathinfo($targetFilePath, PATHINFO_EXTENSION));
+			$tmpName = $_FILES['files']['tmp_name'][$key];
+			$mime = @finfo_file($finfo, $tmpName);
 
-            if (in_array($fileType, $allowTypes)) {
-                if (move_uploaded_file($_FILES["files"]["tmp_name"][$key], $targetFilePath)) {
+			if (isset($mimeMap[$fileType]) && in_array($mime, $mimeMap[$fileType], true)) {
+				if (move_uploaded_file($tmpName, $targetFilePath)) {
+					$inserted[] = $fileName;
+				} else {
+					$_SESSION['msg'] = "File Error";
+				}
+			} else {
+				$_SESSION['msg'] = "Invalid file types";
+			}
+		}
 
-                    $insertValuesSQL .= "('" . $user_id . "', '" . $fileName . "' , NOW() , NOW()),";
-                } else {
-                    $_SESSION['msg'] = "File  Error";
-                }
-            } else {
-                $_SESSION['msg'] = "Invalid file types";
-                header("location: photo.php");
-            }
-        }
+		finfo_close($finfo);
 
-        if (!empty($insertValuesSQL)) {
-            $insertValuesSQL = trim($insertValuesSQL, ',');
-            $insert = mysqli_query($conn, "INSERT INTO books (user_id, book_title, book_date , book_modified ) VALUES $insertValuesSQL");
-
-            if ($insert) {
-                $_SESSION['msg'] = "Files are uploaded successfully.";
-                header("location: books.php");
-            } else {
-                $_SESSION['msg'] = "Sorry, there was an error uploading your file.";
-                header("location: books.php");
-            }
-        }
-    } else {
-        $_SESSION['msg'] = 'Please select a file to upload.';
-        header("location: books.php");
-    }
+		if (!empty($inserted)) {
+			$stmt = mysqli_prepare($conn, "INSERT INTO books (user_id, book_title, book_date, book_modified) VALUES (?, ?, NOW(), NOW())");
+			foreach ($inserted as $fileName) {
+				mysqli_stmt_bind_param($stmt, "is", $user_id, $fileName);
+				mysqli_stmt_execute($stmt);
+			}
+			$_SESSION['msg'] = "Files are uploaded successfully.";
+		}
+	} else {
+		$_SESSION['msg'] = 'Please select a file to upload.';
+	}
 }
 
 header("location: books.php");
+exit;

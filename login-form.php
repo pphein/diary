@@ -1,3 +1,7 @@
+<?php
+session_start();
+include "inc/helpers.php";
+?>
 <!DOCTYPE html>
 <meta utf="8" lang="myan">
 <html>
@@ -18,9 +22,9 @@
 	<div class="content">
 		<h1>You need to login</h1>
 		<form action="login.php" method="post">
-			<span><?php session_start();
-					echo $_SESSION['error'];
+			<span><?php echo e($_SESSION['error'] ?? '');
 					unset($_SESSION['error']); ?></span>
+			<?php echo csrf_field(); ?>
 			<label for="email">Email</label>
 			<input type="text" name="email">
 			<label for="password">Password</label>

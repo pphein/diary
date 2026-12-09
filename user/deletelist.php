@@ -1,18 +1,20 @@
 <?php
 
-session_start();
-$auth = isset($_SESSION['auth']);
+require_once("../inc/auth.php");
+require_login();
 
-if ($auth == false) {
-	header("location: ../index.php");
-}
+require_once("../inc/helpers.php");
+verify_csrf();
 
 include("../config.php");
-$id = $_GET['id'];
+$id = $_POST['id'] ?? '';
 $user_id = $_SESSION['id'];
 
-if ($id) {
-	$result = mysqli_query($conn, "DELETE FROM user_lists WHERE ID =$id AND user_id = $user_id");
+if ($id !== '') {
+	$stmt = mysqli_prepare($conn, "DELETE FROM user_lists WHERE ID = ? AND user_id = ?");
+	mysqli_stmt_bind_param($stmt, "ii", $id, $user_id);
+	mysqli_stmt_execute($stmt);
 }
 
-header("Location:todolist.php");
+header("Location: todolist.php");
+exit;

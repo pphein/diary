@@ -1,17 +1,20 @@
 <?php
 
-session_start();
-$auth = isset($_SESSION['auth']);
+require_once("../inc/auth.php");
+require_login();
 
-if ($auth == false) {
-	header("location: ../index.php");
-}
+require_once("../inc/helpers.php");
+verify_csrf();
 
 include("../config.php");
-$post = $_POST['post'];
+$post = $_POST['post'] ?? '';
 $user_id = $_SESSION['id'];
 
-if ($post) {
-	$add_post = mysqli_query($conn, "INSERT INTO posts ( user_id, post_content , post_date , post_modified) VALUES ('$user_id', '$post' , now(), now())");
+if ($post !== '') {
+	$post = sanitize_html($post);
+	$stmt = mysqli_prepare($conn, "INSERT INTO posts (user_id, post_content, post_date, post_modified) VALUES (?, ?, now(), now())");
+	mysqli_stmt_bind_param($stmt, "is", $user_id, $post);
+	mysqli_stmt_execute($stmt);
 }
 header("location: post.php");
+exit;

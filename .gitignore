@@ -1,0 +1,2 @@
+# User-uploaded content (photos, songs, books) — never commit real user data.
+user/[0-9]*/
