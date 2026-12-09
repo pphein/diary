@@ -1,7 +1,7 @@
 <?php
 session_start();
 include("config.php");
-include("inc/helpers.php");
+include_once("inc/helpers.php");
 
 verify_csrf();
 
